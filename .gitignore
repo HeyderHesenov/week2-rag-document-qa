@@ -1,0 +1,20 @@
+# Mühit dəyişənləri — əsl API açarı heç vaxt repo-ya düşməməlidir
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Vektor bazası (yenidən ingest ilə bərpa olunur)
+storage/
+
+# Redaktor / OS
+.DS_Store
+.idea/
+.vscode/

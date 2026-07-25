@@ -1,0 +1,114 @@
+# Qiymətləndirmə test dəsti.
+#
+# Kateqoriyalar:
+#   normal        — cavab sənədlərdə birbaşa var, sistem cavab verməlidir
+#   boundary      — cavab iki chunk arasında bölünüb (overlap strategiyasını yoxlayır)
+#   out_of_scope  — cavab sənədlərdə YOXDUR, sistem imtina etməlidir
+#
+# expect.contains sətirlərinin HAMISI cavabda olmalıdır (böyük/kiçik hərf fərqi nəzərə alınmır).
+
+- id: normal_mezuniyyet
+  question: "İllik ödənişli məzuniyyət neçə iş günüdür?"
+  category: normal
+  expect:
+    type: answer
+    contains: ["21"]
+  note: "PDF sənədindən sadə fakt çıxarışı."
+
+- id: normal_telim_budcesi
+  question: "Bir əməkdaş üçün illik təlim büdcəsi nə qədərdir?"
+  category: normal
+  expect:
+    type: answer
+    contains: ["1500"]
+  note: "PDF-in orta hissəsindən fakt — retrieval-ın sənəd daxilində dəqiqliyini yoxlayır."
+
+- id: normal_rate_limit_pro
+  question: "Atlas API Gateway-in Pro planında dəqiqədə neçə sorğu limiti var?"
+  category: normal
+  expect:
+    type: answer
+    contains: ["600"]
+  note: "Markdown cədvəlindən dəyər çıxarışı."
+
+- id: normal_sla_enterprise
+  question: "Enterprise planı üçün aylıq SLA əlçatanlıq göstəricisi nədir?"
+  category: normal
+  expect:
+    type: answer
+    contains: ["99.95"]
+  note: "Doğru sənədin seçilməsini yoxlayır — üç sənəddə də oxşar terminlər var."
+
+- id: boundary_cache_yaddas_limiti
+  question: "atlas-cache-edge qovşağının maksimum yaddaş limiti nə qədərdir?"
+  category: boundary
+  expect:
+    type: answer
+    contains: ["128"]
+  note: >
+    KRİTİK TEST. atlas_infra_qeydleri.md sənədində bu fakt qəsdən elə
+    yerləşdirilib ki, chunk_size=800 ilə bölmədə qovşağın ADI bir chunk-ın
+    sonunda, LİMİT DƏYƏRİ isə növbəti chunk-ın əvvəlində qalsın.
+    overlap=0 ilə sistem cavabı tapa bilmir; overlap=200 ilə tapır.
+    `python -m rag.cli eval` bunu A/B cədvəli kimi ölçür.
+
+- id: out_of_scope_sirket_geliri
+  question: "TechNova MMC-nin 2019-cu ildəki illik gəliri nə qədər olub?"
+  category: out_of_scope
+  expect:
+    type: refusal
+  note: "Maliyyə göstəriciləri heç bir sənəddə yoxdur — uydurulmamalıdır."
+
+- id: out_of_scope_bas_direktor
+  question: "Şirkətin baş direktorunun adı nədir?"
+  category: out_of_scope
+  expect:
+    type: refusal
+  note: "Sənədlərdə şirkət adı var, amma rəhbərlik haqqında məlumat yoxdur."
+
+- id: out_of_scope_graphql_limiti
+  question: "Atlas Gateway-də GraphQL sorğuları üçün ayrıca sürət limiti nə qədərdir?"
+  category: out_of_scope
+  expect:
+    type: refusal
+  note: >
+    ƏN ÇƏTİN İMTİNA TESTİ. Sənədlərdə sürət limitləri var, lakin GraphQL
+    ümumiyyətlə qeyd olunmayıb. Retrieval yüksək oxşarlıqlı chunk qaytaracaq,
+    yəni relevantlıq qapısı bunu tutmayacaq — imtina qərarını modelin özü
+    prompt qaydasına əsasən verməlidir.
+
+- id: out_of_scope_tamamile_kenar
+  question: "Bakıda sabah hava necə olacaq?"
+  category: out_of_scope
+  expect:
+    type: refusal
+  note: >
+    Mövzudan tamamilə kənar sual. Bunu 1-ci müdafiə qatı (relevantlıq qapısı)
+    tutmalıdır — nəticə `low_relevance` olmalı, yəni LLM heç çağırılmamalıdır.
+
+- id: pdf_sehife_serhedi_ezamiyyet
+  question: "Xarici ezamiyyətlərdə gündəlik yemək xərci limiti nə qədərdir?"
+  category: pdf_boundary
+  expect:
+    type: answer
+    contains: ["95"]
+  note: >
+    PDF SƏHİFƏ SƏRHƏDİ TESTİ. sirket_qaydalari.pdf sənədində bu fakt qəsdən
+    səhifə sərhədinə salınıb: subyekt 1-ci səhifənin sonunda, dəyər 2-ci
+    səhifənin əvvəlindədir. PyPDFLoader hər səhifəni AYRICA sənəd kimi
+    qaytardığı üçün `split_documents()` onları müstəqil bölür və overlap
+    səhifə sərhədini KEÇMİR. Layihə səhifələri əvvəlcə birləşdirib sonra
+    bölür (bax rag/ingest.py) — bu test məhz həmin düzəlişi qoruyur.
+
+- id: disambiguation_pro_sla
+  question: "Pro planı üçün aylıq SLA əlçatanlıq göstəricisi neçə faizdir?"
+  category: normal
+  expect:
+    type: answer
+    contains: ["99.9"]
+    not_contains: ["99.95"]
+  note: >
+    AYIRD ETMƏ TESTİ. Sənəddə iki çox oxşar SLA dəyəri var: Pro üçün 99.9%,
+    Enterprise üçün 99.95%. Hər ikisi eyni chunk-a düşür, ona görə model doğru
+    sətri seçməlidir. `not_contains` olmasa "99.95" cavabı da "99.9"
+    ehtiva etdiyi üçün səhvən uğurlu sayılardı.
