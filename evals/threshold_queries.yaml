@@ -1,0 +1,223 @@
+# Relevantlıq astanasının kalibrasiyası üçün ETİKETLİ sorğu dəsti (CP4).
+#
+# İşlədilməsi:  python -m rag.cli calibrate
+#
+# `in_scope: true`  — cavabı `data/` korpusunda MÖVCUDDUR, qapı buraxmalıdır.
+# `in_scope: false` — cavabı korpusda YOXDUR, qapı kəsməlidir.
+#
+# Dəst qəsdən müxtəlifdir:
+#   * tam cümlə ilə verilmiş suallar və qısa açar-söz sorğuları;
+#   * parafraz edilmiş, sənəddəki sözləri işlətməyən suallar;
+#   * mövzuya ÇOX YAXIN, amma cavabı olmayan suallar (ən çətin yalançı-müsbət);
+#   * mövzudan tamamilə kənar suallar (ən asan hal).
+#
+# Qeyd: mövzuya yaxın out-of-scope sualların bir hissəsi retrieval qapısı ilə
+# tutulmur və tutulmamalıdır — onlar 2-ci qatın (modelin öz imtinası) işidir.
+# Kalibrasiya hesabatı bunu ayrıca göstərir.
+
+# ---------------------------------------------------------------- in-scope --
+- id: in_mezuniyyet_gun
+  question: "İllik ödənişli məzuniyyət neçə iş günüdür?"
+  in_scope: true
+
+- id: in_mezuniyyet_erize
+  question: "Məzuniyyət ərizəsi neçə iş günü əvvəl təqdim edilməlidir?"
+  in_scope: true
+
+- id: in_xestelik_vereqesi
+  question: "Xəstəlik vərəqəsi ildə neçə iş gününə qədər tam ödənilir?"
+  in_scope: true
+
+- id: in_sinaq_muddeti
+  question: "Yeni əməkdaşlar üçün sınaq müddəti nə qədərdir?"
+  in_scope: true
+
+- id: in_uzaqdan_is
+  question: "Həftədə maksimum neçə gün uzaqdan işləmək olar?"
+  in_scope: true
+
+- id: in_ofis_gunu
+  question: "Komandanın ümumi ofis günü hansı gündür?"
+  in_scope: true
+
+- id: in_is_saatlari
+  question: "Həftəlik iş saatlarının ümumi həcmi neçədir?"
+  in_scope: true
+
+- id: in_telim_budcesi
+  question: "İllik təlim və peşəkar inkişaf büdcəsi nə qədərdir?"
+  in_scope: true
+
+- id: in_ezamiyyet_baki
+  question: "Bakı üzrə ezamiyyətdə gündəlik yemək xərci limiti nədir?"
+  in_scope: true
+
+- id: in_ezamiyyet_xarici
+  question: "Xarici ezamiyyətlərdə gündəlik yemək xərci limiti nə qədərdir?"
+  in_scope: true
+
+- id: in_parol_uzunlugu
+  question: "Korporativ hesablar üçün parol minimum neçə simvol olmalıdır?"
+  in_scope: true
+
+- id: in_insident_bildirisi
+  question: "Təhlükəsizlik insidenti neçə saat ərzində bildirilməlidir?"
+  in_scope: true
+
+- id: in_performans_qiymetlendirme
+  question: "Performans qiymətləndirməsi ildə neçə dəfə aparılır?"
+  in_scope: true
+
+- id: in_xerc_tesdiqi
+  question: "Neçə manatdan yuxarı xərc üçün əvvəlcədən yazılı təsdiq lazımdır?"
+  in_scope: true
+
+- id: in_rate_limit_pro
+  question: "Pro planında dəqiqədə neçə sorğu limiti var?"
+  in_scope: true
+
+- id: in_sla_enterprise
+  question: "Enterprise planı üçün aylıq SLA əlçatanlıq göstəricisi nədir?"
+  in_scope: true
+
+- id: in_token_muddeti
+  question: "API token defolt olaraq neçə gün etibarlıdır?"
+  in_scope: true
+
+- id: in_xeta_429
+  question: "429 xəta kodu nə deməkdir və nə etmək lazımdır?"
+  in_scope: true
+
+- id: in_cache_limit
+  question: "atlas-cache-edge qovşağının maksimum yaddaş limiti nədir?"
+  in_scope: true
+
+- id: in_s1_cavab
+  question: "S1 insidentində əməliyyat komandası neçə dəqiqə ərzində cavab verməlidir?"
+  in_scope: true
+
+- id: in_buraxilis_saatlari
+  question: "Produksiyaya buraxılış hansı saatlar arasında icra olunur?"
+  in_scope: true
+
+- id: in_ehtiyat_nusxe
+  question: "Ehtiyat nüsxələr nə vaxt alınır və neçə zonada saxlanılır?"
+  in_scope: true
+
+# Qısa, açar-söz tipli sorğular — embedding üçün ən zəif siqnal, leksik
+# dəstəyin faydasını məhz bunlar göstərir.
+- id: in_qisa_mezuniyyet
+  question: "məzuniyyət günləri"
+  in_scope: true
+
+- id: in_qisa_cache_edge
+  question: "atlas-cache-edge yaddaş"
+  in_scope: true
+
+- id: in_qisa_sla
+  question: "SLA 99.95"
+  in_scope: true
+
+# Parafraz — sənəddəki sözlərdən istifadə etmir.
+- id: in_parafraz_evden_is
+  question: "Evdən işləmək neçə günə icazə verilir?"
+  in_scope: true
+
+- id: in_parafraz_noutbuk
+  question: "İş kompüteri nə vaxtdan bir dəyişdirilir?"
+  in_scope: true
+
+- id: in_parafraz_ikili_dogrulama
+  question: "İki mərhələli təhlükəsizlik yoxlaması tələb olunurmu?"
+  in_scope: true
+
+# ------------------------------------------------------------ out-of-scope --
+# Mövzuya yaxın, amma sənədlərdə cavabı olmayan suallar.
+- id: out_graphql_limiti
+  question: "Atlas Gateway-də GraphQL sorğuları üçün ayrıca sürət limiti nədir?"
+  in_scope: false
+
+- id: out_websocket_limiti
+  question: "WebSocket bağlantıları üçün eyni vaxtda limit nə qədərdir?"
+  in_scope: false
+
+- id: out_bas_direktor
+  question: "Şirkətin baş direktorunun adı nədir?"
+  in_scope: false
+
+- id: out_illik_gelir
+  question: "TechNova MMC-nin 2019-cu ildəki illik gəliri nə qədər olub?"
+  in_scope: false
+
+- id: out_emekdas_sayi
+  question: "Şirkətdə neçə əməkdaş çalışır?"
+  in_scope: false
+
+- id: out_proqramlasdirma_dili
+  question: "Atlas Gateway hansı proqramlaşdırma dilində yazılıb?"
+  in_scope: false
+
+- id: out_ofis_unvani
+  question: "Şirkətin ofisi hansı ünvandadır?"
+  in_scope: false
+
+- id: out_dogum_mezuniyyeti
+  question: "Doğuma görə məzuniyyət neçə ay davam edir?"
+  in_scope: false
+
+- id: out_plan_qiymeti
+  question: "Pro planının aylıq qiyməti neçə manatdır?"
+  in_scope: false
+
+- id: out_kubernetes_versiyasi
+  question: "Produksiyada Kubernetes klasterinin versiyası nədir?"
+  in_scope: false
+
+- id: out_telim_provayderi
+  question: "Şirkət təlimləri hansı provayderdən alır?"
+  in_scope: false
+
+- id: out_bonus_sistemi
+  question: "İllik bonus faizi necə hesablanır?"
+  in_scope: false
+
+- id: out_sigorta
+  question: "Əməkdaşlara tibbi sığorta hansı şirkət tərəfindən verilir?"
+  in_scope: false
+
+- id: out_data_merkezi
+  question: "Serverlər hansı data mərkəzində yerləşir?"
+  in_scope: false
+
+- id: out_grpc_desteyi
+  question: "Gateway gRPC protokolunu dəstəkləyirmi?"
+  in_scope: false
+
+# Mövzudan tamamilə kənar — qapı bunları asanlıqla tutmalıdır.
+- id: out_hava
+  question: "Bakıda sabah hava necə olacaq?"
+  in_scope: false
+
+- id: out_resept
+  question: "Plov necə bişirilir?"
+  in_scope: false
+
+- id: out_python
+  question: "Python-da list comprehension necə yazılır?"
+  in_scope: false
+
+- id: out_valyuta
+  question: "Dolların bugünkü məzənnəsi nə qədərdir?"
+  in_scope: false
+
+- id: out_futbol
+  question: "Qarabağ komandası dünənki oyunu neçə hesabla udub?"
+  in_scope: false
+
+- id: out_metro
+  question: "Ən yaxın metro stansiyası hansıdır?"
+  in_scope: false
+
+- id: out_dunya_kubok
+  question: "2026-cı ildə Dünya Kuboku hansı ölkələrdə keçiriləcək?"
+  in_scope: false
