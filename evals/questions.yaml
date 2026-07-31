@@ -6,6 +6,10 @@
 #   out_of_scope  — cavab sənədlərdə YOXDUR, sistem imtina etməlidir
 #
 # expect.contains sətirlərinin HAMISI cavabda olmalıdır (böyük/kiçik hərf fərqi nəzərə alınmır).
+#
+# expect.gold_contains + expect.gold_source — RETRIEVAL metrikaları üçün (CP3):
+# hansı chunk-ın "dəstəkləyici" (gold) sayıldığını dəqiq göstərir. Recall@k və
+# MRR məhz bu etiketlərə əsasən hesablanır; göstərilməsə `contains` istifadə olunur.
 
 - id: normal_mezuniyyet
   question: "İllik ödənişli məzuniyyət neçə iş günüdür?"
@@ -13,6 +17,8 @@
   expect:
     type: answer
     contains: ["21"]
+    gold_contains: ["İllik ödənişli məzuniyyət 21 iş günüdür"]
+    gold_source: "sirket_qaydalari.pdf"
   note: "PDF sənədindən sadə fakt çıxarışı."
 
 - id: normal_telim_budcesi
@@ -21,6 +27,8 @@
   expect:
     type: answer
     contains: ["1500"]
+    gold_contains: ["təlim və peşəkar inkişaf büdcəsi 1500 AZN"]
+    gold_source: "sirket_qaydalari.pdf"
   note: "PDF-in orta hissəsindən fakt — retrieval-ın sənəd daxilində dəqiqliyini yoxlayır."
 
 - id: normal_rate_limit_pro
@@ -29,6 +37,8 @@
   expect:
     type: answer
     contains: ["600"]
+    gold_contains: ["| Pro | 600 |"]
+    gold_source: "atlas_api_senedi.md"
   note: "Markdown cədvəlindən dəyər çıxarışı."
 
 - id: normal_sla_enterprise
@@ -37,6 +47,8 @@
   expect:
     type: answer
     contains: ["99.95"]
+    gold_contains: ["Enterprise", "99.95%"]
+    gold_source: "atlas_api_senedi.md"
   note: "Doğru sənədin seçilməsini yoxlayır — üç sənəddə də oxşar terminlər var."
 
 - id: boundary_cache_yaddas_limiti
@@ -45,6 +57,10 @@
   expect:
     type: answer
     contains: ["128"]
+    # Gold chunk YALNIZ hər ikisini birlikdə saxlayan chunk-dır — overlap
+    # işləməzsə ad bir chunk-da, dəyər başqa chunk-da qalır və Recall düşür.
+    gold_contains: ["atlas-cache-edge", "128 GB"]
+    gold_source: "atlas_infra_qeydleri.md"
   note: >
     KRİTİK TEST. atlas_infra_qeydleri.md sənədində bu fakt qəsdən elə
     yerləşdirilib ki, chunk_size=800 ilə bölmədə qovşağın ADI bir chunk-ın
@@ -92,6 +108,8 @@
   expect:
     type: answer
     contains: ["95"]
+    gold_contains: ["Xarici ezamiyyətlərdə", "95 AZN"]
+    gold_source: "sirket_qaydalari.pdf"
   note: >
     PDF SƏHİFƏ SƏRHƏDİ TESTİ. sirket_qaydalari.pdf sənədində bu fakt qəsdən
     səhifə sərhədinə salınıb: subyekt 1-ci səhifənin sonunda, dəyər 2-ci
@@ -107,6 +125,8 @@
     type: answer
     contains: ["99.9"]
     not_contains: ["99.95"]
+    gold_contains: ["Pro", "99.9%"]
+    gold_source: "atlas_api_senedi.md"
   note: >
     AYIRD ETMƏ TESTİ. Sənəddə iki çox oxşar SLA dəyəri var: Pro üçün 99.9%,
     Enterprise üçün 99.95%. Hər ikisi eyni chunk-a düşür, ona görə model doğru

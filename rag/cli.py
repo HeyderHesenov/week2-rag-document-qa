@@ -2,7 +2,10 @@
 
     python -m rag.cli ingest --path data/ --reset
     python -m rag.cli ask "İllik məzuniyyət neçə gündür?"
-    python -m rag.cli eval
+    python -m rag.cli eval                    # davranış + retrieval + A/B
+    python -m rag.cli eval --injection        # adversarial (prompt injection)
+    python -m rag.cli calibrate               # astananın ölçmə ilə seçilməsi
+    python -m rag.cli verify-similarity       # oxşarlıq şkalasının yoxlanışı
     python -m rag.cli stats
 """
 
@@ -89,7 +92,10 @@ def cmd_ask(args: argparse.Namespace) -> int:
     settings = _settings_from_args(args)
     pipeline = RagPipeline(settings)
     answer = pipeline.ask(args.question, k=args.k)
-    print(format_answer(answer, show_chunks=args.show_chunks))
+    # Retrieval diaqnostikası (ballar, namizəd sənədlər) istifadəçi cavabının
+    # bir hissəsi deyil — yalnız açıq şəkildə istənildikdə göstərilir.
+    diagnostics = args.diagnostics or args.show_chunks or bool(os.getenv("RAG_DEBUG"))
+    print(format_answer(answer, show_chunks=args.show_chunks, show_diagnostics=diagnostics))
     return 0
 
 
@@ -103,18 +109,70 @@ def cmd_stats(args: argparse.Namespace) -> int:
     print(f"LLM modeli         : {settings.llm_model}")
     print(f"top_k / astana     : {settings.top_k} / {settings.relevance_threshold}")
     print(f"chunk / overlap    : {settings.chunk_size} / {settings.chunk_overlap}")
+    print(f"hibrid retrieval   : {'bəli' if settings.hybrid_retrieval else 'xeyr'} "
+          f"(yumşaq hədd: {settings.soft_floor:.2f}, leksik: {settings.lexical_threshold})")
+    print(f"grounding rejimi   : {settings.grounding_mode}")
+    print(f"embedding retry    : {settings.embed_max_retries} cəhd, "
+          f"başlanğıc gözləmə {settings.embed_retry_base_delay} s")
     return 0
 
 
 def cmd_eval(args: argparse.Namespace) -> int:
-    from .evaluate import run_evaluation
+    from .evaluate import run_evaluation, run_injection_suite
+
+    if args.injection:
+        results = run_injection_suite(
+            questions_path=Path(args.questions) if args.questions else None,
+            write_log=not args.no_log,
+        )
+        return 0 if all(r.passed for r in results) else 1
 
     report = run_evaluation(
         questions_path=Path(args.questions) if args.questions else None,
         run_ab=not args.no_ab,
         write_log=not args.no_log,
+        run_retrieval=not args.no_retrieval,
     )
     return 0 if report.all_passed else 1
+
+
+def cmd_calibrate(args: argparse.Namespace) -> int:
+    from .calibrate import run_calibration
+
+    run_calibration(
+        queries_path=Path(args.queries) if args.queries else None,
+        minimum=args.min,
+        maximum=args.max,
+        step=args.step,
+        k=args.k,
+        write_log=not args.no_log,
+    )
+    return 0
+
+
+def cmd_verify_similarity(args: argparse.Namespace) -> int:
+    """Məsafə → oxşarlıq çevrilməsini məlum vektorlarla yoxlayır (CP3)."""
+    from .store import verify_similarity_scale
+
+    checks = verify_similarity_scale()
+    print("Chroma cosine məsafəsi → kosinus oxşarlığı çevrilməsinin yoxlanışı")
+    print("(oxşarlıq = 1 − məsafə; mənfi dəyər 0-a sıxılır)\n")
+    print(f"{'VEKTOR':<18}{'gözlənilən cos':>16}{'məsafə':>10}"
+          f"{'oxşarlıq':>11}{'fərq':>10}  NƏTİCƏ")
+    print("-" * 78)
+    for check in checks:
+        print(
+            f"{check.name:<18}{check.expected_cosine:>16.4f}{check.distance:>10.4f}"
+            f"{check.similarity:>11.4f}{check.delta:>10.2e}  "
+            f"{'OK' if check.ok else 'XƏTA'}"
+        )
+    failed = [c for c in checks if not c.ok]
+    print("-" * 78)
+    if failed:
+        print(f"{len(failed)} yoxlama uğursuz — oxşarlıq şkalası gözləniləndən fərqlidir.")
+        return 1
+    print("Bütün yoxlamalar uğurlu: RELEVANCE_THRESHOLD kosinus oxşarlığı şkalasındadır.")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -138,6 +196,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_ask.add_argument("--threshold", type=float, help="Relevantlıq astanası")
     p_ask.add_argument("--collection", help="Alternativ kolleksiya adı")
     p_ask.add_argument("--show-chunks", action="store_true", help="Çəkilən chunk-ları göstər")
+    p_ask.add_argument(
+        "--diagnostics", action="store_true",
+        help="Retrieval diaqnostikasını göstər (ballar, namizədlər; RAG_DEBUG=1 ilə eyni)",
+    )
     p_ask.set_defaults(func=cmd_ask)
 
     p_stats = sub.add_parser("stats", help="İndeks və konfiqurasiya haqqında məlumat")
@@ -147,8 +209,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval = sub.add_parser("eval", help="Test dəstini işlət (sərhəd + hallüsinasiya testləri)")
     p_eval.add_argument("--questions", help="questions.yaml yolu")
     p_eval.add_argument("--no-ab", action="store_true", help="overlap A/B müqayisəsini atla")
-    p_eval.add_argument("--no-log", action="store_true", help="logs/eval_run.md yazma")
+    p_eval.add_argument("--no-retrieval", action="store_true",
+                        help="Recall/MRR ölçməsini atla")
+    p_eval.add_argument("--no-log", action="store_true", help="logs/ altına hesabat yazma")
+    p_eval.add_argument("--injection", action="store_true",
+                        help="Adversarial (prompt injection) test dəstini işlət")
     p_eval.set_defaults(func=cmd_eval)
+
+    p_cal = sub.add_parser("calibrate", help="Relevantlıq astanasını etiketli dəstlə kalibrlə")
+    p_cal.add_argument("--queries", help="threshold_queries.yaml yolu")
+    p_cal.add_argument("--min", type=float, default=0.20, help="Süpürmənin başlanğıcı")
+    p_cal.add_argument("--max", type=float, default=0.70, help="Süpürmənin sonu")
+    p_cal.add_argument("--step", type=float, default=0.02, help="Süpürmə addımı")
+    p_cal.add_argument("--k", type=int, help="Hər sorğu üçün çəkilən chunk sayı")
+    p_cal.add_argument("--no-log", action="store_true",
+                       help="logs/threshold_calibration.md yazma")
+    p_cal.set_defaults(func=cmd_calibrate)
+
+    p_sim = sub.add_parser(
+        "verify-similarity",
+        help="Məsafə → oxşarlıq çevrilməsini məlum vektorlarla yoxla (açar tələb etmir)",
+    )
+    p_sim.set_defaults(func=cmd_verify_similarity)
 
     return parser
 
@@ -179,12 +261,18 @@ def _openai_error_message(exc: Exception) -> str | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from .retry import RemoteServiceError
+
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
     except ConfigError as exc:
         print(f"\nKonfiqurasiya xətası:\n{exc}\n", file=sys.stderr)
         return 2
+    except RemoteServiceError as exc:
+        # Mesaj artıq istifadəçi üçün yazılıb (cəhd sayı, son xəta, həll yolu).
+        print(f"\n{exc}\n", file=sys.stderr)
+        return 3
     except KeyboardInterrupt:
         print("\nDayandırıldı.", file=sys.stderr)
         return 130
