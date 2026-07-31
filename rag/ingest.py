@@ -8,6 +8,12 @@ Splitter əvvəlcə paraqraf sərhədində kəsməyə çalışır, alınmasa sə
 cümlə, ən sonda söz sərhədinə enir. Beləliklə chunk-lar semantik olaraq bütöv
 qalır — sadə fixed-size bölmədən fərqli olaraq cümlə ortasından kəsilmir.
 
+**Splitter çıxışı dəyişdirilmir.** Ayırıcının yerləşdirilməsi splitter-in öz
+konfiqurasiyası ilə (`keep_separator="end"`) həll olunur, chunk yarandıqdan
+sonra mətnə toxunulmur. Bu, `start_index` metadata-sının saxlanan mətnə tam
+uyğun qalmasını təmin edir — həmin indeks həm səhifə nömrəsinin hesablanması,
+həm də sitatların izlənə bilməsi üçün istifadə olunur.
+
 `chunk_overlap` (default 200 simvol = chunk ölçüsünün 25%-i) qonşu chunk-ların
 kəsişməsini təmin edir. Bu, "cavab iki chunk arasında bölünüb" problemini həll
 edir: sərhəddə itən kontekst növbəti chunk-ın əvvəlində təkrarlanır.
@@ -174,12 +180,27 @@ def load_documents(path: Path) -> list[SourceDocument]:
 
 
 def build_splitter(settings: Settings) -> RecursiveCharacterTextSplitter:
+    """Splitter — çıxışı olduğu kimi saxlanılacaq şəkildə konfiqurasiya olunur.
+
+    `keep_separator="end"` KRİTİKDİR. Defolt dəyər (`True` = "start") ayırıcını
+    NÖVBƏTİ parçanın əvvəlinə qoyur, yəni ". " ilə bölünən chunk-lar ". " ilə
+    başlayır. Əvvəllər bu, chunk yaradıldıqdan SONRA mətndən kəsilirdi —
+    nəticədə saxlanan mətn ilə splitter-in verdiyi `start_index` arasında
+    2 simvol sürüşmə yaranırdı və `page_at(start_index)` səhifə uyğunlaşdırması
+    sərhəddə səhv sala bilirdi.
+
+    "end" ilə ayırıcı ƏVVƏLKİ parçanın sonunda qalır: heç bir chunk ". " ilə
+    başlamır, deməli sonradan təmizləməyə ehtiyac yoxdur və
+    `mətn[start_index : start_index + len(chunk)] == chunk` invarianti pozulmur
+    (bax `tests/test_rag.py::test_chunk_text_matches_source_at_start_index`).
+    """
     return RecursiveCharacterTextSplitter(
         chunk_size=settings.chunk_size,
         chunk_overlap=settings.chunk_overlap,
         separators=SEPARATORS,
         length_function=len,
         add_start_index=True,
+        keep_separator="end",
     )
 
 
@@ -198,7 +219,15 @@ def _chunk_id(source: str, text: str) -> str:
 def chunk_documents(
     documents: list[SourceDocument], settings: Settings
 ) -> list[Document]:
-    """Sənədləri chunk-lara bölür və sitat üçün lazım olan metadata əlavə edir."""
+    """Sənədləri chunk-lara bölür və sitat üçün lazım olan metadata əlavə edir.
+
+    Splitter-in qaytardığı mətn HEÇ CÜR dəyişdirilmir (nə `strip`, nə prefiks
+    kəsimi). Səbəb: `start_index` məhz həmin mətnin sənəddəki mövqeyidir; mətni
+    sonradan dəyişsək, saxlanan chunk ilə `start_index` uyuşmaz və səhifə
+    uyğunlaşdırması sərhəddə yanıla bilər. Ayırıcının chunk əvvəlinə düşməsi
+    problemi `build_splitter()`-dəki `keep_separator="end"` ilə mənbədə həll
+    olunub — burada təmizləməyə ehtiyac qalmır.
+    """
     splitter = build_splitter(settings)
     enriched: list[Document] = []
 
@@ -207,12 +236,8 @@ def chunk_documents(
 
         index = 0
         for chunk in chunks:
-            text = chunk.page_content.strip()
-            # Splitter ". " ayırıcısını növbəti parçanın əvvəlinə əlavə edir —
-            # sitatlarda "..." kimi görünməsin deyə təmizləyirik.
-            if text.startswith(". "):
-                text = text[2:].strip()
-            if not text:
+            text = chunk.page_content
+            if not text.strip():
                 continue
 
             start = int(chunk.metadata.get("start_index", 0) or 0)
