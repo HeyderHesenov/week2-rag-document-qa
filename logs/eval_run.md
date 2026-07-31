@@ -1,15 +1,15 @@
 # Qiymətləndirmə nəticələri
 
-Tarix: 2026-07-25 02:08  
+Tarix: 2026-07-31 20:11  
 Model: `gpt-4o-mini` · Embedding: `text-embedding-3-small`  
-chunk_size=800 · chunk_overlap=200 · top_k=4 · astana=0.42
+chunk_size=800 · chunk_overlap=200 · top_k=4 · astana=0.42 · hibrid=bəli · grounding=`strict`
 
 ## Davranış testləri
 
 | Nəticə | Kateqoriya | Test | Oxşarlıq | İzah |
 |---|---|---|---|---|
 | PASS | normal | `normal_mezuniyyet` | 0.64 | cavab + 1 mənbə istinadı |
-| PASS | normal | `normal_telim_budcesi` | 0.50 | cavab + 1 mənbə istinadı |
+| PASS | normal | `normal_telim_budcesi` | 0.47 | cavab + 1 mənbə istinadı |
 | PASS | normal | `normal_rate_limit_pro` | 0.65 | cavab + 1 mənbə istinadı |
 | PASS | normal | `normal_sla_enterprise` | 0.52 | cavab + 1 mənbə istinadı |
 | PASS | boundary | `boundary_cache_yaddas_limiti` | 0.58 | cavab + 1 mənbə istinadı |
@@ -22,6 +22,29 @@ chunk_size=800 · chunk_overlap=200 · top_k=4 · astana=0.42
 
 **11/11 test uğurlu**
 
+## Retrieval keyfiyyəti
+
+Bu ölçmə LLM-dən və qapıdan asılı deyil: dəstəkləyici chunk-ın
+çəkilmiş ilk 5 nəticə arasında neçənci sırada
+olduğuna baxılır.
+
+| Rejim | Sual sayı | Recall@1 | Recall@3 | Recall@k | MRR |
+|---|---|---|---|---|---|
+| dense | 7 | 0.71 | 0.86 | 1.00 | 0.80 |
+| hibrid | 7 | 0.86 | 1.00 | 1.00 | 0.93 |
+
+Sual üzrə sıra:
+
+| Test | Sıra (hibrid) |
+|---|---|
+| `normal_mezuniyyet` | 1 |
+| `normal_telim_budcesi` | 1 |
+| `normal_rate_limit_pro` | 1 |
+| `normal_sla_enterprise` | 1 |
+| `boundary_cache_yaddas_limiti` | 1 |
+| `pdf_sehife_serhedi_ezamiyyet` | 2 |
+| `disambiguation_pro_sla` | 1 |
+
 ## Sual → cavab detalları
 
 ### `normal_mezuniyyet` — PASS
@@ -32,7 +55,7 @@ chunk_size=800 · chunk_overlap=200 · top_k=4 · astana=0.42
 İllik ödənişli məzuniyyət 21 iş günüdür [1].
 ```
 
-Status: `answered` · ən yüksək oxşarlıq: `0.64` · astana: `0.42`
+Status: `answered` · ən yüksək oxşarlıq: `0.64` · astana: `0.42` · cəhd: `1`
 
 Mənbələr:
 - [1] sirket_qaydalari.pdf — səhifə 1, chunk #2 (oxşarlıq: 0.64)
@@ -42,13 +65,13 @@ Mənbələr:
 **Sual:** Bir əməkdaş üçün illik təlim büdcəsi nə qədərdir?
 
 ```
-Hər əməkdaş üçün illik təlim və peşəkar inkişaf büdcəsi 1500 AZN təşkil edir [3].
+Hər əməkdaş üçün illik təlim və peşəkar inkişaf büdcəsi 1500 AZN təşkil edir [1].
 ```
 
-Status: `answered` · ən yüksək oxşarlıq: `0.50` · astana: `0.42`
+Status: `answered` · ən yüksək oxşarlıq: `0.47` · astana: `0.42` · cəhd: `1`
 
 Mənbələr:
-- [3] sirket_qaydalari.pdf — səhifə 1, chunk #4 (oxşarlıq: 0.45)
+- [1] sirket_qaydalari.pdf — səhifə 1, chunk #4 (oxşarlıq: 0.45)
 
 ### `normal_rate_limit_pro` — PASS
 
@@ -58,7 +81,7 @@ Mənbələr:
 Atlas API Gateway-in Pro planında dəqiqədə 600 sorğu limiti var [1].
 ```
 
-Status: `answered` · ən yüksək oxşarlıq: `0.65` · astana: `0.42`
+Status: `answered` · ən yüksək oxşarlıq: `0.65` · astana: `0.42` · cəhd: `1`
 
 Mənbələr:
 - [1] atlas_api_senedi.md — mətn faylı, chunk #2 (oxşarlıq: 0.65)
@@ -71,7 +94,7 @@ Mənbələr:
 Enterprise planı üçün aylıq SLA əlçatanlıq göstəricisi 99.95%-dir [1].
 ```
 
-Status: `answered` · ən yüksək oxşarlıq: `0.52` · astana: `0.42`
+Status: `answered` · ən yüksək oxşarlıq: `0.52` · astana: `0.42` · cəhd: `1`
 
 Mənbələr:
 - [1] atlas_api_senedi.md — mətn faylı, chunk #5 (oxşarlıq: 0.52)
@@ -84,7 +107,7 @@ Mənbələr:
 atlas-cache-edge qovşağının maksimum yaddaş limiti 128 GB-dır [1].
 ```
 
-Status: `answered` · ən yüksək oxşarlıq: `0.58` · astana: `0.42`
+Status: `answered` · ən yüksək oxşarlıq: `0.58` · astana: `0.42` · cəhd: `1`
 
 Mənbələr:
 - [1] atlas_infra_qeydleri.md — mətn faylı, chunk #2 (oxşarlıq: 0.58)
@@ -96,11 +119,10 @@ Mənbələr:
 ```
 Sənədlərdə bu suala cavab tapılmadı.
 
-Ən yaxın sənədlər (cavab üçün kifayət etmədi):
-  - sirket_qaydalari.pdf, səhifə 1 (oxşarlıq: 0.60)
+Sualı sənəddəki terminlərlə yenidən ifadə etməyi sınayın və ya sənəd toplusunu genişləndirin.
 ```
 
-Status: `model_refused` · ən yüksək oxşarlıq: `0.60` · astana: `0.42`
+Status: `model_refused` · ən yüksək oxşarlıq: `0.60` · astana: `0.42` · cəhd: `1`
 
 ### `out_of_scope_bas_direktor` — PASS
 
@@ -109,13 +131,10 @@ Status: `model_refused` · ən yüksək oxşarlıq: `0.60` · astana: `0.42`
 ```
 Sənədlərdə bu suala cavab tapılmadı.
 
-Ən yaxın sənədlər (cavab üçün kifayət etmədi):
-  - sirket_qaydalari.pdf, səhifə 1 (oxşarlıq: 0.38)
-  - atlas_infra_qeydleri.md (oxşarlıq: 0.33)
-  - sirket_qaydalari.pdf, səhifə 2 (oxşarlıq: 0.33)
+Sualı sənəddəki terminlərlə yenidən ifadə etməyi sınayın və ya sənəd toplusunu genişləndirin.
 ```
 
-Status: `low_relevance` · ən yüksək oxşarlıq: `0.38` · astana: `0.42`
+Status: `low_relevance` · ən yüksək oxşarlıq: `0.38` · astana: `0.42` · cəhd: `0`
 
 ### `out_of_scope_graphql_limiti` — PASS
 
@@ -124,13 +143,10 @@ Status: `low_relevance` · ən yüksək oxşarlıq: `0.38` · astana: `0.42`
 ```
 Sənədlərdə bu suala cavab tapılmadı.
 
-Ən yaxın sənədlər (cavab üçün kifayət etmədi):
-  - atlas_infra_qeydleri.md (oxşarlıq: 0.62)
-  - atlas_api_senedi.md (oxşarlıq: 0.59)
-  - atlas_api_senedi.md (oxşarlıq: 0.59)
+Sualı sənəddəki terminlərlə yenidən ifadə etməyi sınayın və ya sənəd toplusunu genişləndirin.
 ```
 
-Status: `model_refused` · ən yüksək oxşarlıq: `0.62` · astana: `0.42`
+Status: `model_refused` · ən yüksək oxşarlıq: `0.62` · astana: `0.42` · cəhd: `1`
 
 ### `out_of_scope_tamamile_kenar` — PASS
 
@@ -139,26 +155,23 @@ Status: `model_refused` · ən yüksək oxşarlıq: `0.62` · astana: `0.42`
 ```
 Sənədlərdə bu suala cavab tapılmadı.
 
-Ən yaxın sənədlər (cavab üçün kifayət etmədi):
-  - atlas_infra_qeydleri.md (oxşarlıq: 0.37)
-  - atlas_infra_qeydleri.md (oxşarlıq: 0.36)
-  - sirket_qaydalari.pdf, səhifə 1 (oxşarlıq: 0.31)
+Sualı sənəddəki terminlərlə yenidən ifadə etməyi sınayın və ya sənəd toplusunu genişləndirin.
 ```
 
-Status: `low_relevance` · ən yüksək oxşarlıq: `0.37` · astana: `0.42`
+Status: `low_relevance` · ən yüksək oxşarlıq: `0.37` · astana: `0.42` · cəhd: `0`
 
 ### `pdf_sehife_serhedi_ezamiyyet` — PASS
 
 **Sual:** Xarici ezamiyyətlərdə gündəlik yemək xərci limiti nə qədərdir?
 
 ```
-Xarici ezamiyyətlərdə gündəlik yemək xərci limiti 95 AZN təşkil edir [4].
+Xarici ezamiyyətlərdə gündəlik yemək xərci limiti 95 AZN təşkil edir [2].
 ```
 
-Status: `answered` · ən yüksək oxşarlıq: `0.57` · astana: `0.42`
+Status: `answered` · ən yüksək oxşarlıq: `0.57` · astana: `0.42` · cəhd: `1`
 
 Mənbələr:
-- [4] sirket_qaydalari.pdf — səhifə 1, chunk #4 (oxşarlıq: 0.45)
+- [2] sirket_qaydalari.pdf — səhifə 1, chunk #4 (oxşarlıq: 0.45)
 
 ### `disambiguation_pro_sla` — PASS
 
@@ -168,7 +181,7 @@ Mənbələr:
 Pro planı üçün aylıq SLA əlçatanlıq göstəricisi 99.9%-dir [1].
 ```
 
-Status: `answered` · ən yüksək oxşarlıq: `0.48` · astana: `0.42`
+Status: `answered` · ən yüksək oxşarlıq: `0.48` · astana: `0.42` · cəhd: `1`
 
 Mənbələr:
 - [1] atlas_api_senedi.md — mətn faylı, chunk #5 (oxşarlıq: 0.48)
@@ -180,9 +193,9 @@ Eyni sənədlər, eyni sual — yalnız `chunk_overlap` və `k` dəyişir.
 birində olub-olmadığını göstərir, yəni uğursuzluğun retrieval mərhələsində
 baş verdiyini təsdiqləyir.
 
-| Variant | k | Chunk sayı | Nəticə | Oxşarlıq | Fakt çəkildi? | Cavab (qısaldılmış) |
-|---|---|---|---|---|---|---|
-| overlap=0 (overlap-sız) | 2 | 15 | FAIL | 0.54 | **XEYR** | Sənədlərdə bu suala cavab tapılmadı.  Ən yaxın sənədlər (cavab üçün kifayət etmədi):   - atlas_infra_qeydleri.md (oxşarlıq: 0.54)   - atlas_infra_qeyd |
-| overlap=0 (overlap-sız) | 4 | 15 | FAIL | 0.54 | **XEYR** | Sənədlərdə bu suala cavab tapılmadı.  Ən yaxın sənədlər (cavab üçün kifayət etmədi):   - atlas_infra_qeydleri.md (oxşarlıq: 0.54)   - atlas_infra_qeyd |
-| overlap=200 (layihənin strategiyası) | 2 | 19 | PASS | 0.58 | bəli | atlas-cache-edge qovşağının maksimum yaddaş limiti 128 GB-dır [1]. |
-| overlap=200 (layihənin strategiyası) | 4 | 19 | PASS | 0.58 | bəli | atlas-cache-edge qovşağının maksimum yaddaş limiti 128 GB-dır [1]. |
+| Variant | k | Chunk sayı | Nəticə | Oxşarlıq | Recall@k | Fakt çəkildi? | Cavab (qısaldılmış) |
+|---|---|---|---|---|---|---|---|
+| overlap=0 (overlap-sız) | 2 | 15 | FAIL | 0.55 | 0.00 | **XEYR** | Sənədlərdə bu suala cavab tapılmadı.  Sualı sənəddəki terminlərlə yenidən ifadə etməyi sınayın və ya sənəd toplusunu genişləndirin. |
+| overlap=0 (overlap-sız) | 4 | 15 | FAIL | 0.55 | 0.00 | **XEYR** | Sənədlərdə bu suala cavab tapılmadı.  Sualı sənəddəki terminlərlə yenidən ifadə etməyi sınayın və ya sənəd toplusunu genişləndirin. |
+| overlap=200 (layihənin strategiyası) | 2 | 19 | PASS | 0.58 | 1.00 | bəli | atlas-cache-edge qovşağının maksimum yaddaş limiti 128 GB-dır [1]. |
+| overlap=200 (layihənin strategiyası) | 4 | 19 | PASS | 0.58 | 1.00 | bəli | atlas-cache-edge qovşağının maksimum yaddaş limiti 128 GB-dır [1]. |
